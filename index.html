@@ -29,6 +29,7 @@ canvas{width:100%;height:380px;display:block}
   <circle class="eye" cx="24" cy="32" r="5" fill="#5ee7ff"/><circle class="eye" cx="40" cy="32" r="5" fill="#5ee7ff"/>
  </svg>
  <div id="say">Ich warte auf Marktdaten …</div>
+ <button id="voice" style="flex:none;background:#2f7d8c;color:#fff;border:0;border-radius:8px;padding:8px 10px;font:inherit">🔇 Ton an</button>
 </div>
 <div class="box"><h2>1-Minuten-Chart + geschätzte Liquidationszonen</h2><canvas id="c"></canvas>
  <div class="m">Gelbe Bänder sind eine grobe Schätzung aus Volumen und angenommenen Hebeln, keine echten Positionsdaten. Keine Anlageberatung.</div></div>
@@ -127,7 +128,18 @@ function talk(){
   a&&`Größte Verkaufswand nahe ${fmt(a[0],0)} Dollar.`,b&&`Größte Kaufwand nahe ${fmt(b[0],0)} Dollar.`,
   "Orderwände können jederzeit verschwinden.","Hebel erhöht Gewinne und Verluste. Keine Anlageberatung."].filter(Boolean);
  $("say").textContent=s[n++%s.length];
+ speak($("say").textContent);
 }
+let sound=false;
+function speak(text){
+ if(!sound||!window.speechSynthesis||speechSynthesis.speaking)return;
+ const u=new SpeechSynthesisUtterance(text.replace(/(\d)\.(?=\d{3})/g,"$1"));u.lang="de-DE";speechSynthesis.speak(u);
+}
+$("voice").onclick=()=>{
+ if(!window.speechSynthesis){$("voice").textContent="Kein Ton möglich";return;}
+ sound=!sound;$("voice").textContent=sound?"🔊 Ton aus":"🔇 Ton an";
+ speechSynthesis.cancel();if(sound)speak("Ton ist an. "+$("say").textContent);
+};
 let n=0;const live=()=>Date.now()-lastMsg<10000;
-setInterval(render,500);setInterval(talk,6000);
+setInterval(render,500);setInterval(talk,10000);
 </script></body></html>
