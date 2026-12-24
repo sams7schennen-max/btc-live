@@ -36,6 +36,7 @@ h2{color:#5ee7ff;letter-spacing:1.5px}
 .zones{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.zones .box{margin:0;text-align:center}
 .zones b{display:block;font-size:22px}
 #tick{display:flex;justify-content:space-around;font-size:12px}
+#acts button{background:#1d1640;color:#fff;border:1px solid #6d4bff;border-radius:8px;padding:10px 2px;font:600 13px system-ui}
 </style></head><body>
 <div class="box row">
  <div><div class="m">BTC-USDT Perpetual · OKX</div><div id="price">–</div><div id="chg" class="m">Verbinde …</div></div>
@@ -57,6 +58,18 @@ h2{color:#5ee7ff;letter-spacing:1.5px}
  </svg>
  <div id="say">Ich warte auf Marktdaten …</div>
  <button id="voice">🔇 Ton an</button>
+ <div class="m" style="margin-top:10px;text-align:left">
+  <select id="vsel" style="width:100%;padding:6px;background:#07060f;color:#fff;border:1px solid #6d4bff;border-radius:8px"><option value="0">Standardstimme</option></select>
+  <div class="row">Tempo <input id="rate" type="range" min="0.8" max="1.6" step="0.05" value="1.15" style="flex:1"></div>
+  <div class="row">Tonhöhe <input id="pitch" type="range" min="0.5" max="1.5" step="0.05" value="1" style="flex:1"></div>
+ </div>
+</div>
+<div class="box">
+ <input id="nm" maxlength="20" placeholder="Name aus dem Chat" style="width:100%;padding:9px;border-radius:8px;border:1px solid #6d4bff;background:#07060f;color:#fff;font:16px system-ui">
+ <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-top:6px" id="acts">
+  <button data-a="hi">👋 Hallo</button><button data-a="bull">🐂 Bull</button><button data-a="bear">🐻 Bear</button><button data-a="roast">🔥 Roast</button>
+ </div>
+ <div class="row" style="margin-top:6px"><span class="g">Bulls <b id="cb">0</b></span><span class="r">Bears <b id="cr">0</b></span></div>
 </div>
 <div class="zones">
  <div class="box"><span class="m">▲ Stärkste Zone oben</span><b class="g" id="zu">–</b><span class="m" id="zud"></span></div>
@@ -162,7 +175,9 @@ connect("wss://ws.okx.com:8443/ws/v5/public",Object.keys(coins).map(c=>({channel
  $("tick").innerHTML=Object.entries(coins).filter(e=>e[1]).map(([n,d])=>{const ch=(d.last/d.open24h-1)*100;
   return `<span>${n} <span class="${ch>=0?"g":"r"}">${fmt(+d.last,2)} (${fmt(ch,1)} %)</span></span>`;}).join("");
 });
+let quiet=0;
 function talk(){
+ if(Date.now()<quiet)return;
  if(!live())return $("say").textContent="Ich warte auf Marktdaten …";
  const all=trades.reduce((a,t)=>a+t.s,0),q=all?trades.reduce((a,t)=>a+(t.side==="buy"?t.s:0),0)/all:.5;
  const a=walls(asks).sort((a,b)=>b[1]-a[1])[0],b=walls(bids).sort((a,b)=>b[1]-a[1])[0];
@@ -176,9 +191,9 @@ function talk(){
 let sound=false;
 function speak(text){
  if(!sound||!window.speechSynthesis||speechSynthesis.speaking)return;
- const u=new SpeechSynthesisUtterance(text.replace(/(\d)\.(?=\d{3})/g,"$1"));u.lang="de-DE";u.rate=.88;u.pitch=.7;
+ const u=new SpeechSynthesisUtterance(text.replace(/(\d)\.(?=\d{3})/g,"$1"));u.lang="de-DE";u.rate=+$("rate").value;u.pitch=+$("pitch").value;
  const de=speechSynthesis.getVoices().filter(v=>v.lang.startsWith("de"));
- const v=de.find(v=>/male|deb|deg/i.test(v.name)&&!/female/i.test(v.name))||de[0];if(v)u.voice=v;
+ const v=de[$("vsel").value]||de[0];if(v)u.voice=v;
  const talking=on=>$("hero").classList.toggle("talking",on);
  u.onstart=()=>talking(true);u.onend=u.onerror=()=>talking(false);speechSynthesis.speak(u);
 }
@@ -189,4 +204,34 @@ $("voice").onclick=()=>{
 };
 let n=0;const live=()=>Date.now()-lastMsg<10000;
 setInterval(render,500);setInterval(talk,10000);
+
+const L={
+ hi:["Na {n}, auch noch wach? Respekt.","{n} ist da. Jetzt kann's ja nur noch bergauf gehen. Oder auch nicht.","Willkommen {n}. Setz dich, hier wird nur geguckt, nicht geheult."],
+ bull:["{n} sagt Bull. Mutig. Ich merk mir das.","Alles klar {n}, die Rakete ist gebucht. Ob sie auch startet, ist eine andere Frage.","{n} ist Team Bulle. Der Chart hat davon leider noch nichts gehört."],
+ bear:["{n} sagt Bear. Na, schlecht geschlafen?","Team Bär, {n}? Du bringst wohl auf jeder Party die schlechte Laune mit.","{n} wettet auf Absturz. Sonnenschein, wie immer."],
+ roast:["{n}, du schaust Charts wie andere Horrorfilme. Mit halb zugehaltenen Augen.","{n} kauft bestimmt immer ganz oben. Aus Tradition.","{n}, deine Strategie heißt Hoffnung, oder?","Ich würd dich ja ernst nehmen, {n}, aber ich hab deinen Stop-Loss gesehen. Ach nee, du hast ja keinen."]
+};
+const count={bull:0,bear:0};let lastPick="";
+function cheek(text){$("say").textContent=text;window.speechSynthesis&&speechSynthesis.cancel();speak(text);quiet=Date.now()+12000;}
+$("acts").onclick=e=>{
+ const a=e.target.dataset.a;if(!a)return;
+ const opts=L[a].filter(t=>t!==lastPick);lastPick=opts[Math.random()*opts.length|0];
+ if(a in count){count[a]++;$("cb").textContent=count.bull;$("cr").textContent=count.bear;}
+ cheek(lastPick.replaceAll("{n}",$("nm").value.trim()||"du da"));$("nm").value="";
+};
+let mark=0,markAt=0;
+setInterval(()=>{
+ if(!last)return;
+ if(!mark||Date.now()-markAt>60000){mark=last;markAt=Date.now();return;}
+ const d=last-mark;
+ if(Math.abs(d)>mark*.0015){cheek(d>0?"Oha! Es geht hoch! Wo sind jetzt die ganzen Bären? Plötzlich so leise.":"Autsch. Es rutscht. Na, liebe Bullen, alles gut bei euch?");mark=last;markAt=Date.now();}
+},2000);
+
+function voices(){
+ const de=(window.speechSynthesis?speechSynthesis.getVoices():[]).filter(v=>v.lang.startsWith("de"));
+ if(de.length)$("vsel").innerHTML=de.map((v,i)=>`<option value="${i}">Stimme ${i+1}: ${v.name}</option>`).join("");
+}
+if(window.speechSynthesis){voices();speechSynthesis.onvoiceschanged=voices;}
+const sample=()=>{if(sound)cheek("Na, wie klinge ich jetzt? Besser, oder?");};
+for(const id of ["vsel","rate","pitch"])$(id).onchange=sample;
 </script></body></html>
