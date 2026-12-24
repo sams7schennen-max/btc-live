@@ -17,22 +17,54 @@ canvas{width:100%;height:380px;display:block}
 .line{display:flex;justify-content:space-between;font:12px ui-monospace,monospace;padding:2px 0}
 #bot{width:64px;height:64px;flex:none}
 #say{flex:1}
+
+html{background:#07060f}
+body{background:radial-gradient(circle at 50% 0,#2a1260,#07060f 55%) fixed}
+.box{background:linear-gradient(160deg,#17112fee,#0c0a18ee);border-color:#6d4bff66;box-shadow:0 0 14px #6d4bff33,inset 0 0 20px #6d4bff14}
+h2{color:#5ee7ff;letter-spacing:1.5px}
+#price{text-shadow:0 0 18px #8f6bff}
+#hero{text-align:center;position:relative;overflow:hidden}
+#bot{width:170px;height:170px;animation:float 3s ease-in-out infinite;filter:drop-shadow(0 0 14px #8f6bffaa)}
+@keyframes float{50%{transform:translateY(-8px)}}
+.visor{animation:pulse 2s infinite}@keyframes pulse{50%{opacity:.6}}
+.wave rect{transform-origin:center;transform-box:fill-box;transform:scaleY(.2)}
+.talking .wave rect{animation:eq .45s ease-in-out infinite alternate}
+.talking .wave rect:nth-child(2n){animation-delay:.2s}.talking .wave rect:nth-child(3n){animation-delay:.1s}
+@keyframes eq{to{transform:scaleY(1)}}
+#say{font-size:16px;font-weight:600;min-height:44px;margin:6px 0}
+#voice{background:linear-gradient(90deg,#6d4bff,#00b7d4);color:#fff;border:0;border-radius:20px;padding:9px 22px;font:700 14px system-ui;box-shadow:0 0 14px #6d4bff}
+.zones{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.zones .box{margin:0;text-align:center}
+.zones b{display:block;font-size:22px}
+#tick{display:flex;justify-content:space-around;font-size:12px}
 </style></head><body>
 <div class="box row">
  <div><div class="m">BTC-USDT Perpetual · OKX</div><div id="price">–</div><div id="chg" class="m">Verbinde …</div></div>
  <div class="m" id="status">● offline</div>
 </div>
-<div class="box row">
- <svg id="bot" viewBox="0 0 64 64" aria-label="Roboter">
-  <line x1="32" y1="4" x2="32" y2="14" stroke="#5ee7ff" stroke-width="3"/><circle cx="32" cy="5" r="4" fill="#5ee7ff"/>
-  <rect x="8" y="14" width="48" height="40" rx="14" fill="#2f7d8c"/><rect x="14" y="22" width="36" height="20" rx="9" fill="#07060f"/>
-  <circle class="eye" cx="24" cy="32" r="5" fill="#5ee7ff"/><circle class="eye" cx="40" cy="32" r="5" fill="#5ee7ff"/>
+<div class="box" id="hero">
+ <svg id="bot" viewBox="0 0 120 120" aria-label="Roboter">
+  <defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9d4ff"/><stop offset=".5" stop-color="#6d63b8"/><stop offset="1" stop-color="#2a2456"/></linearGradient>
+  <linearGradient id="v" x1="0" x2="1"><stop offset="0" stop-color="#00e5ff"/><stop offset="1" stop-color="#ff4fd8"/></linearGradient></defs>
+  <path d="M26 118 Q30 88 60 86 Q90 88 94 118Z" fill="url(#m)"/>
+  <circle cx="60" cy="104" r="7" fill="#07060f"/><circle class="visor" cx="60" cy="104" r="4" fill="url(#v)"/>
+  <rect x="28" y="18" width="64" height="66" rx="28" fill="url(#m)"/>
+  <path d="M24 50 Q24 8 60 8 Q96 8 96 50" fill="none" stroke="#15112b" stroke-width="7"/>
+  <rect x="15" y="40" width="17" height="28" rx="8" fill="#15112b" stroke="#00e5ff" stroke-width="2"/>
+  <rect x="88" y="40" width="17" height="28" rx="8" fill="#15112b" stroke="#ff4fd8" stroke-width="2"/>
+  <path d="M34 40 H86 L82 55 Q71 62 64 49 H56 Q49 62 38 55Z" fill="#07060f"/>
+  <path class="visor" d="M39 44 H55 L51 52 Q45 55 41 51Z M65 44 H81 L79 51 Q75 55 69 52Z" fill="url(#v)"/>
+  <g class="wave" fill="#00e5ff"><rect x="47" y="64" width="3" height="12"/><rect x="53" y="64" width="3" height="12"/><rect x="59" y="64" width="3" height="12"/><rect x="65" y="64" width="3" height="12"/><rect x="71" y="64" width="3" height="12"/></g>
  </svg>
  <div id="say">Ich warte auf Marktdaten …</div>
- <button id="voice" style="flex:none;background:#2f7d8c;color:#fff;border:0;border-radius:8px;padding:8px 10px;font:inherit">🔇 Ton an</button>
+ <button id="voice">🔇 Ton an</button>
+</div>
+<div class="zones">
+ <div class="box"><span class="m">▲ Stärkste Zone oben</span><b class="g" id="zu">–</b><span class="m" id="zud"></span></div>
+ <div class="box"><span class="m">▼ Stärkste Zone unten</span><b class="r" id="zd">–</b><span class="m" id="zdd"></span></div>
 </div>
 <div class="box"><h2>1-Minuten-Chart + geschätzte Liquidationszonen</h2><canvas id="c"></canvas>
- <div class="m">Gelbe Bänder sind eine grobe Schätzung aus Volumen und angenommenen Hebeln, keine echten Positionsdaten. Keine Anlageberatung.</div></div>
+ <div class="m">Leuchtende Bänder sind eine grobe Schätzung aus Volumen und angenommenen Hebeln, keine echten Positionsdaten. Keine Anlageberatung.</div></div>
+<div class="box" id="tick"></div>
 <div class="grid">
  <div class="box"><h2>Orderbuch-Wände</h2><div id="walls"></div></div>
  <div class="box"><h2>Trades · 5 Min</h2><div class="row"><span class="g" id="bp">–</span><span class="r" id="sp">–</span></div>
@@ -94,10 +126,10 @@ function draw(){
  const pad=Math.max((hi-lo)*.3,hi*.0115); lo-=pad;hi+=pad;
  const y=p=>H-(p-lo)/(hi-lo)*H, pw=W-62, cw=pw/90;
  const z=liqZones(cs), max=Math.max(1,...z.values());
- for(const [p,v] of z) if(p>lo&&p<hi){x.fillStyle=`rgba(255,205,60,${.05+.6*v/max})`;x.fillRect(0,y(p)-3,pw,6);}
+ for(const [p,v] of z) if(p>lo&&p<hi){const g=x.createLinearGradient(0,0,pw,0);g.addColorStop(0,"rgba(109,75,255,.05)");g.addColorStop(1,`rgba(255,${Math.round(90+130*v/max)},90,${.08+.75*v/max})`);x.fillStyle=g;x.fillRect(0,y(p)-3,pw,6);}
  cs.forEach((k,i)=>{const px=(90-cs.length+i)*cw+cw/2;x.fillStyle=x.strokeStyle=k.c>=k.o?"#3ddc84":"#ff5c6c";
-  x.beginPath();x.moveTo(px,y(k.h));x.lineTo(px,y(k.l));x.stroke();
-  x.fillRect(px-cw*.35,y(Math.max(k.o,k.c)),cw*.7,Math.max(1,Math.abs(y(k.o)-y(k.c))));});
+  x.shadowColor=x.fillStyle;x.shadowBlur=6;x.beginPath();x.moveTo(px,y(k.h));x.lineTo(px,y(k.l));x.stroke();
+  x.fillRect(px-cw*.35,y(Math.max(k.o,k.c)),cw*.7,Math.max(1,Math.abs(y(k.o)-y(k.c))));x.shadowBlur=0;});
  x.font="11px system-ui";x.fillStyle="#8e89b8";
  for(let i=1;i<6;i++){const p=lo+(hi-lo)*i/6;x.fillText(fmt(p,0),pw+6,y(p)+4);}
  const p=last||cs.at(-1).c;x.fillStyle="#fff";x.fillRect(pw,y(p)-8,62,16);x.fillStyle="#000";x.fillText(fmt(p),pw+4,y(p)+4);
@@ -119,26 +151,41 @@ function render(){
  if(all){const q=buy/all*100;$("bp").textContent="Käufe "+fmt(q,0)+" %";$("sp").textContent="Verkäufe "+fmt(100-Math.round(q),0)+" %";$("buybar").style.width=q+"%";}
  $("tape").innerHTML=trades.slice(-5).reverse().map(t=>line(fmt(t.p),fmt(t.s,3),t.side==="buy"?"g":"r")).join("");
  draw();
+ const cs=[...candles.values()].sort((a,b)=>a.t-b.t),now=last||cs.at(-1)?.c;
+ if(now){const z=[...liqZones(cs)];
+  for(const [id,f] of [["zu",p=>p>now],["zd",p=>p<now]]){const top=z.filter(e=>f(e[0])&&Math.abs(e[0]/now-1)<.012).sort((a,b)=>b[1]-a[1])[0];
+   if(top){$(id).textContent=fmt(top[0],0);$(id+"d").textContent=fmt(Math.abs(top[0]/now-1)*100,1)+" % entfernt";}}}
 }
+const coins={ETH:null,SOL:null,XRP:null};
+connect("wss://ws.okx.com:8443/ws/v5/public",Object.keys(coins).map(c=>({channel:"tickers",instId:c+"-USDT"})),m=>{
+ const d=m.data[0];if(!d.instId)return;coins[d.instId.split("-")[0]]=d;
+ $("tick").innerHTML=Object.entries(coins).filter(e=>e[1]).map(([n,d])=>{const ch=(d.last/d.open24h-1)*100;
+  return `<span>${n} <span class="${ch>=0?"g":"r"}">${fmt(+d.last,2)} (${fmt(ch,1)} %)</span></span>`;}).join("");
+});
 function talk(){
  if(!live())return $("say").textContent="Ich warte auf Marktdaten …";
  const all=trades.reduce((a,t)=>a+t.s,0),q=all?trades.reduce((a,t)=>a+(t.side==="buy"?t.s:0),0)/all:.5;
  const a=walls(asks).sort((a,b)=>b[1]-a[1])[0],b=walls(bids).sort((a,b)=>b[1]-a[1])[0];
- const s=[q>.55?"Gerade wird mehr gekauft als verkauft.":q<.45?"Gerade wird mehr verkauft als gekauft.":"Käufe und Verkäufe halten sich die Waage.",
-  a&&`Größte Verkaufswand nahe ${fmt(a[0],0)} Dollar.`,b&&`Größte Kaufwand nahe ${fmt(b[0],0)} Dollar.`,
-  "Orderwände können jederzeit verschwinden.","Hebel erhöht Gewinne und Verluste. Keine Anlageberatung."].filter(Boolean);
+ const s=[q>.55?"Ganz entspannt. Gerade greifen eher die Käufer zu.":q<.45?"Ruhig bleiben. Die Verkäufer haben gerade die Oberhand.":"Alles chillig. Käufer und Verkäufer halten sich die Waage.",
+  last&&`Bitcoin steht bei rund ${Math.round(last)} Dollar.`,
+  a&&`Oben liegt eine dicke Verkaufswand bei ${Math.round(a[0])}.`,b&&`Unten wartet eine Kaufwand bei ${Math.round(b[0])}.`,
+  "Nicht vergessen: Solche Wände können einfach verschwinden.","Kein Stress. Ein guter Trade darf auch mal warten.","Und denk dran: Hebel tut in beide Richtungen weh. Keine Anlageberatung."].filter(Boolean);
  $("say").textContent=s[n++%s.length];
  speak($("say").textContent);
 }
 let sound=false;
 function speak(text){
  if(!sound||!window.speechSynthesis||speechSynthesis.speaking)return;
- const u=new SpeechSynthesisUtterance(text.replace(/(\d)\.(?=\d{3})/g,"$1"));u.lang="de-DE";speechSynthesis.speak(u);
+ const u=new SpeechSynthesisUtterance(text.replace(/(\d)\.(?=\d{3})/g,"$1"));u.lang="de-DE";u.rate=.88;u.pitch=.7;
+ const de=speechSynthesis.getVoices().filter(v=>v.lang.startsWith("de"));
+ const v=de.find(v=>/male|deb|deg/i.test(v.name)&&!/female/i.test(v.name))||de[0];if(v)u.voice=v;
+ const talking=on=>$("hero").classList.toggle("talking",on);
+ u.onstart=()=>talking(true);u.onend=u.onerror=()=>talking(false);speechSynthesis.speak(u);
 }
 $("voice").onclick=()=>{
  if(!window.speechSynthesis){$("voice").textContent="Kein Ton möglich";return;}
  sound=!sound;$("voice").textContent=sound?"🔊 Ton aus":"🔇 Ton an";
- speechSynthesis.cancel();if(sound)speak("Ton ist an. "+$("say").textContent);
+ speechSynthesis.cancel();$("hero").classList.remove("talking");if(sound)speak("Ton ist an. "+$("say").textContent);
 };
 let n=0;const live=()=>Date.now()-lastMsg<10000;
 setInterval(render,500);setInterval(talk,10000);
