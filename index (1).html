@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BTC Live</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#07060f;color:#e8e6f5;font:14px system-ui,sans-serif;max-width:540px;margin:auto;padding:10px}
+.box{background:#100e20;border:1px solid #2b2750;border-radius:12px;padding:10px;margin-bottom:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid>div{min-width:0}
+h2{font-size:12px;color:#8e89b8;margin-bottom:6px;text-transform:uppercase}
+#price{font-size:38px;font-weight:700;font-variant-numeric:tabular-nums}
+.g{color:#3ddc84}.r{color:#ff5c6c}.m{color:#8e89b8;font-size:11px}
+canvas{width:100%;height:380px;display:block}
+.bar{height:10px;background:#ff5c6c;border-radius:5px;overflow:hidden;margin:6px 0}
+#buybar{height:100%;width:50%;background:#3ddc84}
+.line{display:flex;justify-content:space-between;font:12px ui-monospace,monospace;padding:2px 0}
+#bot{width:64px;height:64px;flex:none}
+#say{flex:1}
+</style></head><body>
+<div class="box row">
+ <div><div class="m">BTC-USDT Perpetual · OKX</div><div id="price">–</div><div id="chg" class="m">Verbinde …</div></div>
+ <div class="m" id="status">● offline</div>
+</div>
+<div class="box row">
+ <svg id="bot" viewBox="0 0 64 64" aria-label="Roboter">
+  <line x1="32" y1="4" x2="32" y2="14" stroke="#5ee7ff" stroke-width="3"/><circle cx="32" cy="5" r="4" fill="#5ee7ff"/>
+  <rect x="8" y="14" width="48" height="40" rx="14" fill="#2f7d8c"/><rect x="14" y="22" width="36" height="20" rx="9" fill="#07060f"/>
+  <circle class="eye" cx="24" cy="32" r="5" fill="#5ee7ff"/><circle class="eye" cx="40" cy="32" r="5" fill="#5ee7ff"/>
+ </svg>
+ <div id="say">Ich warte auf Marktdaten …</div>
+ <button id="voice" style="flex:none;background:#2f7d8c;color:#fff;border:0;border-radius:8px;padding:8px 10px;font:inherit">🔇 Ton an</button>
+</div>
+<div class="box"><h2>1-Minuten-Chart + geschätzte Liquidationszonen</h2><canvas id="c"></canvas>
+ <div class="m">Gelbe Bänder sind eine grobe Schätzung aus Volumen und angenommenen Hebeln, keine echten Positionsdaten. Keine Anlageberatung.</div></div>
+<div class="grid">
+ <div class="box"><h2>Orderbuch-Wände</h2><div id="walls"></div></div>
+ <div class="box"><h2>Trades · 5 Min</h2><div class="row"><span class="g" id="bp">–</span><span class="r" id="sp">–</span></div>
+  <div class="bar"><div id="buybar"></div></div><div id="tape"></div></div>
+</div>
+<script>
+const INST="BTC-USDT-SWAP", CT=0.01; // 1 Kontrakt = 0,01 BTC
+const $=id=>document.getElementById(id);
+const fmt=(n,d=1)=>n.toLocaleString("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d});
+let candles=new Map(), bids=new Map(), asks=new Map(), trades=[], last=0, open24=0, lastMsg=0;
+
+function addCandle(a){candles.set(+a[0],{t:+a[0],o:+a[1],h:+a[2],l:+a[3],c:+a[4],v:+a[6]});
+ while(candles.size>90)candles.delete(Math.min(...candles.keys()));}
+
+fetch("https://www.okx.com/api/v5/market/candles?instId="+INST+"&bar=1m&limit=90")
+ .then(r=>r.json()).then(j=>j.data.forEach(addCandle)).catch(()=>{});
+
+function connect(url,args,onData){
+ let ws,ping;
+ const start=()=>{
+  ws=new WebSocket(url);
+  ws.onopen=()=>{ws.send(JSON.stringify({op:"subscribe",args}));ping=setInterval(()=>ws.send("ping"),20000);};
+  ws.onmessage=e=>{if(e.data==="pong")return;const m=JSON.parse(e.data);if(m.data){lastMsg=Date.now();onData(m);}};
+  ws.onclose=()=>{clearInterval(ping);setTimeout(start,3000);};
+ };
+ start();
+}
+connect("wss://ws.okx.com:8443/ws/v5/public",
+ ["tickers","trades","books"].map(channel=>({channel,instId:INST})), m=>{
+ const ch=m.arg.channel;
+ if(ch==="tickers"){last=+m.data[0].last;open24=+m.data[0].open24h;}
+ else if(ch==="trades"){for(const t of m.data)trades.push({t:+t.ts,p:+t.px,s:t.sz*CT,side:t.side});}
+ else{
+  if(m.action==="snapshot"){bids.clear();asks.clear();}
+  for(const d of m.data)for(const [map,list] of [[bids,d.bids],[asks,d.asks]])
+   for(const [p,s] of list)+s===0?map.delete(+p):map.set(+p,s*CT);
+ }
+});
+connect("wss://ws.okx.com:8443/ws/v5/business",[{channel:"candle1m",instId:INST}],m=>m.data.forEach(addCandle));
+
+// Annahme: Ein Teil des Volumens wird mit diesen Hebeln eröffnet
+const LEV=[[25,.3],[50,.4],[100,.3]];
+function liqZones(cs){
+ const z=new Map(), step=25;
+ cs.forEach((k,i)=>{
+  const later=cs.slice(i+1), lo=Math.min(k.c,...later.map(x=>x.l)), hi=Math.max(k.c,...later.map(x=>x.h));
+  for(const [l,w] of LEV){
+   const down=k.c*(1-1/l), up=k.c*(1+1/l);
+   for(const p of [down<lo?down:null, up>hi?up:null]) if(p){const b=Math.round(p/step)*step;z.set(b,(z.get(b)||0)+k.v*w);}
+  }
+ });
+ return z;
+}
+function draw(){
+ const c=$("c"),x=c.getContext("2d"),dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
+ c.width=W*dpr;c.height=H*dpr;x.scale(dpr,dpr);
+ const cs=[...candles.values()].sort((a,b)=>a.t-b.t); if(!cs.length)return;
+ let lo=Math.min(...cs.map(k=>k.l)),hi=Math.max(...cs.map(k=>k.h));
+ const pad=Math.max((hi-lo)*.3,hi*.0115); lo-=pad;hi+=pad;
+ const y=p=>H-(p-lo)/(hi-lo)*H, pw=W-62, cw=pw/90;
+ const z=liqZones(cs), max=Math.max(1,...z.values());
+ for(const [p,v] of z) if(p>lo&&p<hi){x.fillStyle=`rgba(255,205,60,${.05+.6*v/max})`;x.fillRect(0,y(p)-3,pw,6);}
+ cs.forEach((k,i)=>{const px=(90-cs.length+i)*cw+cw/2;x.fillStyle=x.strokeStyle=k.c>=k.o?"#3ddc84":"#ff5c6c";
+  x.beginPath();x.moveTo(px,y(k.h));x.lineTo(px,y(k.l));x.stroke();
+  x.fillRect(px-cw*.35,y(Math.max(k.o,k.c)),cw*.7,Math.max(1,Math.abs(y(k.o)-y(k.c))));});
+ x.font="11px system-ui";x.fillStyle="#8e89b8";
+ for(let i=1;i<6;i++){const p=lo+(hi-lo)*i/6;x.fillText(fmt(p,0),pw+6,y(p)+4);}
+ const p=last||cs.at(-1).c;x.fillStyle="#fff";x.fillRect(pw,y(p)-8,62,16);x.fillStyle="#000";x.fillText(fmt(p),pw+4,y(p)+4);
+}
+function walls(map){
+ const b=new Map();for(const [p,s] of map){const k=Math.round(p/10)*10;b.set(k,(b.get(k)||0)+s);}
+ return [...b].sort((a,b)=>b[1]-a[1]).slice(0,3).sort((a,b)=>b[0]-a[0]);
+}
+const line=(a,b,cls)=>`<div class="line ${cls}"><span>${a}</span><span>${b}</span></div>`;
+function render(){
+ const live=Date.now()-lastMsg<10000;
+ $("status").textContent=live?"● LIVE":"● offline";$("status").className=live?"g":"r";
+ if(last){$("price").textContent=fmt(last);
+  const ch=(last/open24-1)*100;$("chg").textContent=(ch>=0?"+":"")+fmt(ch,2)+" % in 24 h";$("chg").className=ch>=0?"g":"r";}
+ $("walls").innerHTML=walls(asks).map(([p,s])=>line(fmt(p,0),fmt(s)+" BTC","r")).join("")+
+  '<div class="m">Verkauf ▲ · Kauf ▼</div>'+walls(bids).map(([p,s])=>line(fmt(p,0),fmt(s)+" BTC","g")).join("");
+ trades=trades.filter(t=>t.t>Date.now()-300000);
+ const buy=trades.reduce((a,t)=>a+(t.side==="buy"?t.s:0),0),all=trades.reduce((a,t)=>a+t.s,0);
+ if(all){const q=buy/all*100;$("bp").textContent="Käufe "+fmt(q,0)+" %";$("sp").textContent="Verkäufe "+fmt(100-Math.round(q),0)+" %";$("buybar").style.width=q+"%";}
+ $("tape").innerHTML=trades.slice(-5).reverse().map(t=>line(fmt(t.p),fmt(t.s,3),t.side==="buy"?"g":"r")).join("");
+ draw();
+}
+function talk(){
+ if(!live())return $("say").textContent="Ich warte auf Marktdaten …";
+ const all=trades.reduce((a,t)=>a+t.s,0),q=all?trades.reduce((a,t)=>a+(t.side==="buy"?t.s:0),0)/all:.5;
+ const a=walls(asks).sort((a,b)=>b[1]-a[1])[0],b=walls(bids).sort((a,b)=>b[1]-a[1])[0];
+ const s=[q>.55?"Gerade wird mehr gekauft als verkauft.":q<.45?"Gerade wird mehr verkauft als gekauft.":"Käufe und Verkäufe halten sich die Waage.",
+  a&&`Größte Verkaufswand nahe ${fmt(a[0],0)} Dollar.`,b&&`Größte Kaufwand nahe ${fmt(b[0],0)} Dollar.`,
+  "Orderwände können jederzeit verschwinden.","Hebel erhöht Gewinne und Verluste. Keine Anlageberatung."].filter(Boolean);
+ $("say").textContent=s[n++%s.length];
+ speak($("say").textContent);
+}
+let sound=false;
+function speak(text){
+ if(!sound||!window.speechSynthesis||speechSynthesis.speaking)return;
+ const u=new SpeechSynthesisUtterance(text.replace(/(\d)\.(?=\d{3})/g,"$1"));u.lang="de-DE";speechSynthesis.speak(u);
+}
+$("voice").onclick=()=>{
+ if(!window.speechSynthesis){$("voice").textContent="Kein Ton möglich";return;}
+ sound=!sound;$("voice").textContent=sound?"🔊 Ton aus":"🔇 Ton an";
+ speechSynthesis.cancel();if(sound)speak("Ton ist an. "+$("say").textContent);
+};
+let n=0;const live=()=>Date.now()-lastMsg<10000;
+setInterval(render,500);setInterval(talk,10000);
+</script></body></html>
